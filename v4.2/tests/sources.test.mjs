@@ -194,17 +194,16 @@ test('MP3 response without extension is handed back to the media element', async
   assert.equal(p.audioOnly, true)
   assert.equal(await response.text().catch(() => null), null)
 })
-test('local MP3, audio WebM and mistyped extension preserve bytes and release URLs', async () => {
+test('local MP3 and WebM files preserve bytes and release URLs', async () => {
   for (const [name, type, audio] of [
     ['Track.Mp3', '', true],
     ['voice.webm', 'audio/webm', true],
-    ['movie.wepm', '', false],
+    ['movie.webm', 'video/webm', false],
   ]) {
     const p = await fromFiles([{ file: new File(['test'], name, { type }) }])
     const src = p.versions[0].video_url
     assert.equal(p.audioOnly, audio)
     const result = await fetch(src)
-    if (name.endsWith('.wepm')) assert.equal(result.headers.get('Content-Type'), 'video/webm')
     assert.equal(await result.text(), 'test')
     p.dispose()
     await assert.rejects(fetch(src))

@@ -285,11 +285,11 @@ function mount(host, root) {
     el('audioPanel').hidden = !active
     if (active) {
       const name = project.name
-      el('trackName').textContent = name.replace(/\.(mp3|webm|wepm|weba|ogg|ogv)$/i, '') || name
+      el('trackName').textContent = name.replace(/\.(mp3|webm|weba|ogg|ogv)$/i, '') || name
       el('audioFormat').textContent =
         /\.mp3$/i.test(name) || project.mp3
           ? 'MP3'
-          : /\.(webm|wepm|weba)$/i.test(name)
+          : /\.(webm|weba)$/i.test(name)
             ? 'WEBM'
             : 'AUDIO'
     }

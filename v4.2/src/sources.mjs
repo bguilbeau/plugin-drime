@@ -216,7 +216,7 @@ async function readFile(file, name, opts) {
 // Standalone media use the native media pipeline. In particular, do not
 // fetch the entire MP4 or require CORS for ordinary progressive playback.
 const mediaFile = (name, type = '') =>
-  /\.(mp3|mp4|m4v|webm|wepm|weba|mov|ogv|ogg|m3u8)$/i.test(name) ||
+  /\.(mp3|mp4|m4v|webm|weba|mov|ogv|ogg|m3u8)$/i.test(name) ||
   /^(video\/|audio\/(mpeg|mp3|webm)\b)/i.test(type)
 function standalone(src, name, type, local = false) {
   const mp3 = /\.mp3$/i.test(name) || /^audio\/(mpeg|mp3)\b/i.test(type)
@@ -278,9 +278,7 @@ export async function fromFiles(list, options = {}) {
   if (list.length === 1) {
     const file = list[0].file
     if (!isProject(file.name) && mediaFile(file.name, file.type)) {
-      // Preserve the bytes of a WebM accidentally named .wepm and hint the correct MIME type.
-      const source = /\.wepm$/i.test(file.name) ? file.slice(0, file.size, 'video/webm') : file
-      return standalone(URL.createObjectURL(source), file.name, file.type, true)
+      return standalone(URL.createObjectURL(file), file.name, file.type, true)
     }
   }
   if (list.length === 1 && isProject(list[0].file.name))
