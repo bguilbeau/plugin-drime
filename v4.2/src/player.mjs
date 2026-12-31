@@ -98,6 +98,7 @@ function mount(host, root) {
     if (!m) return
     m.onerror = null
     m.onloadedmetadata = null
+    m.onended = null
     m.pause?.()
     m.removeAttribute('src')
     m.load?.()
@@ -111,6 +112,8 @@ function mount(host, root) {
     clearMedia(voice)
     clearMedia(bed)
     voice = bed = null
+    el('stage').classList.remove('audio')
+    el('audioPanel').hidden = true
     el('warning').hidden = true
     el('badge').style.backgroundImage = 'none'
     lastTitle = lastCaption = ''
@@ -241,7 +244,7 @@ function mount(host, root) {
     m.volume = clamp(volume * level, 0, 1)
     // Audio-only elements may be subject to gesture policies even on muted
     // autoplay. Start them at the current cue when sound is enabled.
-    if (m.tagName === 'AUDIO' && (muted || !volume)) active = false
+    if (!project.standalone && m.tagName === 'AUDIO' && (muted || !volume)) active = false
     if (!active && !m.paused) m.pause()
     if (
       m.readyState >= 1 &&
@@ -274,6 +277,24 @@ function mount(host, root) {
         .finally(() => (m.starting = false))
     }
   }
+  function showAudio(media) {
+    const active =
+      !!project.standalone &&
+      (media.tagName === 'AUDIO' || (!media.videoWidth && !media.videoHeight))
+    el('stage').classList.toggle('audio', active)
+    el('audioPanel').hidden = !active
+    if (active) {
+      const name = project.name
+      el('trackName').textContent = name.replace(/\.(mp3|webm|wepm|weba|ogg|ogv)$/i, '') || name
+      el('audioFormat').textContent =
+        /\.mp3$/i.test(name) || project.mp3
+          ? 'MP3'
+          : /\.(webm|wepm|weba)$/i.test(name)
+            ? 'WEBM'
+            : 'AUDIO'
+    }
+    controls()
+  }
   function createLayer(i) {
     const raw = continuous ? version.video_url : version.images[i]
     const src = safe(raw)
@@ -284,14 +305,24 @@ function mount(host, root) {
     if (src) {
       const movie =
         continuous || project.videos.has(src) || /\.(mp4|webm|mov|ogv|m4v)(?:[?#]|$)/i.test(src)
-      media = document.createElement(movie ? 'video' : 'img')
+      media = document.createElement(project.audioOnly ? 'audio' : movie ? 'video' : 'img')
       media.draggable = false
       media.referrerPolicy = 'no-referrer'
       if (movie) {
         media.playsInline = true
+        media.dataset.label = project.audioOnly ? 'Audio' : 'Vidéo'
         media.muted = !continuous || muted
         media.preload = project.standalone ? 'metadata' : 'auto'
         if (continuous && safe(project.poster)) media.poster = safe(project.poster)
+        if (project.standalone) {
+          // A background tab may throttle requestAnimationFrame while a track finishes.
+          media.onended = () => {
+            if (running && layers.get(0)?.media === media && media.ended) {
+              cancelAnimationFrame(tick)
+              step(performance.now())
+            }
+          }
+        }
         media.onloadedmetadata = () => {
           if (!version) return
           if (project.standalone) {
@@ -299,6 +330,7 @@ function mount(host, root) {
             slider.max = total || 1
             slider.disabled = !total
             el('duration').textContent = total ? '/ ' + clock(total) : 'Direct'
+            showAudio(media)
             ready()
           } else if (continuous && position > 0) {
             // Preserve the clock when selecting a different language mid-film.
@@ -313,7 +345,7 @@ function mount(host, root) {
         if (continuous) {
           pause()
           error(
-            'Vidéo inaccessible ou format non pris en charge. Vérifiez le lien et le codec de la vidéo.',
+            'Média inaccessible ou format non pris en charge. Vérifiez le lien et le codec du fichier.',
           )
         } else warn('Média illisible · scène ' + (i + 1))
       }
@@ -434,7 +466,7 @@ function mount(host, root) {
     const shape = running ? 'pause' : total && position >= total ? 'again' : 'play'
     icon('toggle', shape)
     icon('big', shape)
-    el('big').hidden = running
+    el('big').hidden = running && el('audioPanel').hidden
     const action = running ? 'Pause' : total && position >= total ? 'Revoir' : 'Lire'
     for (const name of ['toggle', 'big']) el(name).setAttribute('aria-label', action)
     icon('sound', muted || !volume ? 'muted' : 'volume')
@@ -494,7 +526,7 @@ function mount(host, root) {
   function play() {
     if (!version || running) return
     if (continuous && layers.get(0)?.media?.failed) {
-      error('Vidéo inaccessible ou codec non pris en charge.')
+      error('Média inaccessible ou codec non pris en charge.')
       return
     }
     if (!muted && volume && !continuous && !version.audio_url && !voice) primeVoice()
@@ -559,7 +591,7 @@ function mount(host, root) {
     pause()
     notice(
       'DRIME Player 4.2',
-      'Déposez un .zdrime, un .drime, une archive ZIP ou une vidéo MP4, WebM ou Ogg. Si votre .drime utilise des fichiers voisins, ouvrez le dossier complet.\n\nEspace   Lecture et pause\n← / →   Reculer ou avancer de 5 s\nF / Échap   Plein écran\nC   Sous-titres      M   Son\nCtrl + O   Ouvrir un fichier\n\nLe lecteur reproduit les effets standard sans exécuter les scripts des projets.',
+      'Déposez un .zdrime, un .drime, une archive ZIP, un MP3, un WebM ou une vidéo MP4 ou Ogg. Si votre .drime utilise des fichiers voisins, ouvrez le dossier complet.\n\nEspace   Lecture et pause\n← / →   Reculer ou avancer de 5 s\nF / Échap   Plein écran\nC   Sous-titres      M   Son\nCtrl + O   Ouvrir un fichier\n\nLe lecteur reproduit les effets standard sans exécuter les scripts des projets.',
     )
   }
   el('screen').onclick = toggleScreen
@@ -691,7 +723,7 @@ function mount(host, root) {
     pendingPrompt?.dispose()
     pendingPrompt = null
     el('loading').hidden = false
-    report('Ouverture du projet…')
+    report('Ouverture du fichier…')
     try {
       const p = await loader({ signal, report })
       if (signal.aborted) {
@@ -776,7 +808,7 @@ function mount(host, root) {
     loadProject(async (o) => fromFiles(await dropped(data, o.signal), o))
   })
   listen(document, 'visibilitychange', () => {
-    if (document.hidden && running) pause()
+    if (document.hidden && running && el('audioPanel').hidden) pause()
   })
   listen(window, 'pagehide', (e) => {
     if (!e.persisted) {

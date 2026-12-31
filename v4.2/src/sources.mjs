@@ -29,7 +29,7 @@ const types = new Map(
 )
 const extension = (path) => path.split('.').pop().toLowerCase()
 const isProject = (name) => /\.(z?drime|zip)$/i.test(name)
-const localHelp = 'Déposez un fichier DRIME, une vidéo ou le dossier du projet.'
+const localHelp = 'Déposez un projet DRIME, un MP3, une vidéo ou un dossier.'
 export function webURL(raw, base) {
   let u
   try {
@@ -213,13 +213,18 @@ async function readFile(file, name, opts) {
   if (file.size > MAX_DOC) throw Error('Le fichier .drime est trop volumineux.')
   return resolveProject(await file.text(), { ...opts, name })
 }
-// Standalone videos use the native media pipeline. In particular, do not
+// Standalone media use the native media pipeline. In particular, do not
 // fetch the entire MP4 or require CORS for ordinary progressive playback.
-const videoFile = (name) => /\.(mp4|m4v|webm|mov|ogv|ogg|m3u8)$/i.test(name)
-function movie(src, name, local = false) {
+const mediaFile = (name, type = '') =>
+  /\.(mp3|mp4|m4v|webm|wepm|weba|mov|ogv|ogg|m3u8)$/i.test(name) ||
+  /^(video\/|audio\/(mpeg|mp3|webm)\b)/i.test(type)
+function standalone(src, name, type, local = false) {
+  const mp3 = /\.mp3$/i.test(name) || /^audio\/(mpeg|mp3)\b/i.test(type)
   return {
     name,
     standalone: true,
+    mp3,
+    audioOnly: mp3 || /\.weba$/i.test(name) || /^audio\//i.test(type),
     scenes: [],
     videos: new Set([src]),
     versions: [{ name, language: 'und', subtitles: [], video_url: src, video_duration: 0 }],
@@ -230,8 +235,11 @@ function movie(src, name, local = false) {
 }
 export async function fromURL(url, options = {}) {
   const src = webURL(url, options.baseURL)
-  const name = src.pathname.split('/').pop() || 'Vidéo'
-  if (videoFile(name) || options.type?.startsWith('video/')) return movie(src.href, name)
+  let name = src.pathname.split('/').pop() || 'Média'
+  try {
+    name = decodeURIComponent(name)
+  } catch {}
+  if (mediaFile(name, options.type)) return standalone(src.href, name, options.type)
   const { signal, report } = options
   let response
   try {
@@ -245,9 +253,10 @@ export async function fromURL(url, options = {}) {
   if (!response.ok || !response.body)
     throw Error('Projet inaccessible (HTTP ' + response.status + ').')
   const base = webURL(response.url || src.href)
-  if (response.headers.get('content-type')?.startsWith('video/') || videoFile(base.pathname)) {
+  const type = response.headers.get('content-type')
+  if (mediaFile(base.pathname, type)) {
     await response.body.cancel()
-    return movie(base.href, name)
+    return standalone(base.href, base.pathname.split('/').pop() || name, type)
   }
   const length = Number(response.headers.get('content-length'))
   if (length > MAX_PROJECT) {
@@ -268,8 +277,11 @@ export async function fromFiles(list, options = {}) {
   if (!list.length) throw Error(localHelp)
   if (list.length === 1) {
     const file = list[0].file
-    if (!isProject(file.name) && (file.type.startsWith('video/') || videoFile(file.name)))
-      return movie(URL.createObjectURL(file), file.name, true)
+    if (!isProject(file.name) && mediaFile(file.name, file.type)) {
+      // Preserve the bytes of a WebM accidentally named .wepm and hint the correct MIME type.
+      const source = /\.wepm$/i.test(file.name) ? file.slice(0, file.size, 'video/webm') : file
+      return standalone(URL.createObjectURL(source), file.name, file.type, true)
+    }
   }
   if (list.length === 1 && isProject(list[0].file.name))
     return readFile(list[0].file, list[0].file.name, options)

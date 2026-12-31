@@ -169,3 +169,44 @@ test('reject truncated, corrupt and unsafe archives', async () => {
   await assert.rejects(archiveIndex(zip({ name: '../test.drime' })), /Chemin/)
   await assert.rejects(fromFiles([{ file: zip({ corrupt: true }) }]), /endommagée/)
 })
+
+test('MP3 and audio WebM use native playback without prefetching', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('preloaded audio'))
+  for (const [url, type] of [
+    ['voix%20FR.MP3?key=a%2Bb', null],
+    ['listen', 'audio/mpeg'],
+    ['talk.webm', 'audio/webm'],
+  ]) {
+    const p = await fromURL(url, { baseURL: base, type })
+    assert.equal(p.standalone, true)
+    assert.equal(p.audioOnly, true)
+    assert.equal(p.versions[0].video_url, new URL(url, base).href)
+    if (url.endsWith('2Bb')) assert.equal(p.name, 'voix FR.MP3')
+    p.dispose()
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+test('MP3 response without extension is handed back to the media element', async (t) => {
+  const response = new Response('body', { headers: { 'Content-Type': 'audio/mpeg' } })
+  t.mock.method(globalThis, 'fetch', async () => response)
+  const p = await fromURL('media', { baseURL: base })
+  assert.equal(p.mp3, true)
+  assert.equal(p.audioOnly, true)
+  assert.equal(await response.text().catch(() => null), null)
+})
+test('local MP3, audio WebM and mistyped extension preserve bytes and release URLs', async () => {
+  for (const [name, type, audio] of [
+    ['Track.Mp3', '', true],
+    ['voice.webm', 'audio/webm', true],
+    ['movie.wepm', '', false],
+  ]) {
+    const p = await fromFiles([{ file: new File(['test'], name, { type }) }])
+    const src = p.versions[0].video_url
+    assert.equal(p.audioOnly, audio)
+    const result = await fetch(src)
+    if (name.endsWith('.wepm')) assert.equal(result.headers.get('Content-Type'), 'video/webm')
+    assert.equal(await result.text(), 'test')
+    p.dispose()
+    await assert.rejects(fetch(src))
+  }
+})

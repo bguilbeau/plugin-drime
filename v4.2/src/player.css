@@ -1047,3 +1047,77 @@ input[type='range']::-moz-range-thumb {
     margin-top: 8px;
   }
 }
+
+#audioPanel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 36%, #44241c 0%, #211915 42%, #141312 80%);
+  color: #fffaf4;
+}
+#audioPanel svg {
+  position: absolute;
+  top: 40%;
+  right: calc(50% + min(9cqw, 16cqh));
+  width: min(33cqw, 52cqh);
+  height: auto;
+  transform: translateY(-50%);
+  stroke: #f68156;
+  stroke-linecap: round;
+  stroke-width: 2.8;
+  opacity: 0.8;
+  fill: none;
+}
+#audioPanel svg + svg {
+  left: calc(50% + min(9cqw, 16cqh));
+  right: auto;
+  transform: translateY(-50%) scaleX(-1);
+}
+#audioPanel .track {
+  position: absolute;
+  top: 61%;
+  width: 100%;
+  padding: 0 8%;
+  text-align: center;
+}
+#audioFormat {
+  font-size: clamp(10px, 2.4cqh, 14px);
+  color: #ff976e;
+  letter-spacing: 0.16em;
+  font-weight: 650;
+}
+#trackName {
+  display: block;
+  font-size: clamp(14px, 4.6cqh, 31px);
+  letter-spacing: -0.02em;
+  margin-top: 1cqh;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#stage.audio #big {
+  display: flex;
+  top: 40%;
+  transform: translateY(-50%);
+  width: min(14cqw, 25cqh, 90px);
+}
+#stage.audio #warning {
+  z-index: 3;
+}
+@container (max-height: 340px) {
+  #audioPanel svg,
+  #stage.audio #big {
+    top: 30%;
+  }
+  #audioPanel .track {
+    top: 46%;
+  }
+  #audioPanel .track span {
+    display: none;
+  }
+}
+@container (max-height: 150px) {
+  #audioPanel .track {
+    display: none;
+  }
+}

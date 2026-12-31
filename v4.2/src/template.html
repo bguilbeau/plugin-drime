@@ -49,8 +49,8 @@
       id="browse"
       class="outlined"
       hidden
-      aria-label="Ouvrir un autre projet"
-      title="Ouvrir un autre projet (Ctrl+O)"
+      aria-label="Ouvrir un autre fichier"
+      title="Ouvrir un autre fichier (Ctrl+O)"
     >
       <svg><use href="#folder" /></svg><span>Ouvrir</span>
     </button>
@@ -69,7 +69,7 @@
       </div>
     </div>
     <h1><em>DRIME</em> Player</h1>
-    <p>Déposez un fichier <b>.drime</b>, <b>.zdrime</b> ou une vidéo.</p>
+    <p>Déposez un projet <b>DRIME</b>, un <b>MP3</b>, un <b>WebM</b> ou un <b>MP4</b>.</p>
     <div class="file-actions">
       <button id="open" class="solid">
         <svg><use href="#folder" /></svg>Ouvrir un fichier
@@ -85,8 +85,8 @@
       </svg>
       <input
         type="url"
-        aria-label="Adresse du projet ou de la vidéo"
-        placeholder="Coller une URL de projet ou de vidéo"
+        aria-label="Adresse du projet, de la piste audio ou de la vidéo"
+        placeholder="Coller l’URL d’un fichier"
         id="url"
         required
         autocomplete="off"
@@ -101,7 +101,7 @@
   <input
     type="file"
     id="file"
-    accept=".drime,.zdrime,.zip,.mp4,.webm,.mov,.m4v,.ogv,.ogg,video/*"
+    accept=".drime,.zdrime,.zip,.mp3,.mp4,.webm,.wepm,.weba,.mov,.m4v,.ogv,.ogg,video/*"
     hidden
   />
   <input type="file" id="directory" webkitdirectory multiple hidden />
@@ -110,6 +110,21 @@
 <main id="viewer" hidden>
   <div id="stage">
     <div id="canvas"></div>
+    <div id="audioPanel" hidden>
+      <svg viewBox="0 0 256 100" aria-hidden="true">
+        <path
+          d="M2 46v8 M8 46v8 M14 44v12 M20 41v18 M26 43v14 M32 35v30 M38 35v30 M44 34v32 M50 26v48 M56 36v28 M62 32v36 M68 36v28 M74 45v10 M80 32v36 M86 38v24 M92 28v44 M98 14v72 M104 23v54 M110 9v82 M116 19v62 M122 31v38 M128 24v52 M134 44v12 M140 35v30 M146 30v40 M152 36v28 M158 17v66 M164 24v52 M170 24v52 M176 18v64 M182 34v32 M188 28v44 M194 33v34 M200 40v20 M206 32v36 M212 41v18 M218 39v22 M224 38v24 M230 44v12 M236 40v20 M242 43v14 M248 45v10 M254 45v10"
+        />
+      </svg>
+      <svg viewBox="0 0 256 100" aria-hidden="true">
+        <path
+          d="M2 46v8 M8 46v8 M14 44v12 M20 41v18 M26 43v14 M32 35v30 M38 35v30 M44 34v32 M50 26v48 M56 36v28 M62 32v36 M68 36v28 M74 45v10 M80 32v36 M86 38v24 M92 28v44 M98 14v72 M104 23v54 M110 9v82 M116 19v62 M122 31v38 M128 24v52 M134 44v12 M140 35v30 M146 30v40 M152 36v28 M158 17v66 M164 24v52 M170 24v52 M176 18v64 M182 34v32 M188 28v44 M194 33v34 M200 40v20 M206 32v36 M212 41v18 M218 39v22 M224 38v24 M230 44v12 M236 40v20 M242 43v14 M248 45v10 M254 45v10"
+        />
+      </svg>
+      <div class="track">
+        <span id="audioFormat"></span><strong id="trackName" dir="auto"></strong>
+      </div>
+    </div>
     <div id="badge" hidden></div>
     <div id="title" hidden></div>
     <div id="caption" dir="auto" hidden><span></span></div>
@@ -155,7 +170,7 @@
 </main>
 <div id="drop" hidden>Déposez votre fichier ici</div>
 <div id="loading" hidden>
-  <i></i><span id="progress" role="status">Ouverture du projet…</span
+  <i></i><span id="progress" role="status">Ouverture du fichier…</span
   ><button id="cancel" class="outlined">Annuler</button>
 </div>
 <dialog id="dialog">
